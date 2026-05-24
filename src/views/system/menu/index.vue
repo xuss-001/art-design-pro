@@ -57,9 +57,8 @@
   import MenuDialog from './modules/menu-dialog.vue'
   import { fetchGetMenuList } from '@/api/system-manage'
   import { ElTag, ElMessageBox, ElMessage } from 'element-plus'
-  import { isHttpError, showError } from '@/utils/http/error'
-  import { ApiStatus } from '@/utils/http/status'
-  import { router } from '@/router'
+  import { handleApiError } from '@/utils/http/error'
+  import { isMessageBoxCancel } from '@/utils/ui/messageBox'
 
   defineOptions({ name: 'Menus' })
 
@@ -103,35 +102,6 @@
   })
 
   /**
-   * 判断是否为未授权错误（401）
-   */
-  const isUnauthorizedError = (error: unknown): boolean => {
-    return isHttpError(error) && error.code === ApiStatus.unauthorized
-  }
-
-  /**
-   * 处理 API 错误，统一错误处理逻辑
-   * @param error 错误对象
-   * @param defaultMessage 默认错误消息
-   */
-  const handleApiError = (error: unknown, defaultMessage: string): void => {
-    console.error(`[MenuPage] ${defaultMessage}:`, error)
-
-    if (isUnauthorizedError(error)) {
-      ElMessage.error('登录已过期，请重新登录')
-      router.push('/login')
-      return
-    }
-
-    if (isHttpError(error)) {
-      showError(error)
-      return
-    }
-
-    ElMessage.error(error instanceof Error ? error.message : defaultMessage)
-  }
-
-  /**
    * 获取菜单列表数据
    */
   const getMenuList = async (): Promise<void> => {
@@ -141,7 +111,7 @@
       const list = await fetchGetMenuList()
       tableData.value = list
     } catch (error) {
-      handleApiError(error, '获取菜单列表失败')
+      handleApiError(error, '获取菜单列表失败', 'MenuPage')
     } finally {
       loading.value = false
     }
@@ -452,22 +422,6 @@
   }
 
   /**
-   * 判断 ElMessageBox 是否为用户取消操作
-   * Element Plus 不同版本取消行为可能不同，统一封装判断逻辑
-   * @param error 错误对象
-   * @returns 是否为用户取消
-   */
-  const isMessageBoxCancel = (error: unknown): boolean => {
-    if (error === 'cancel' || error === 'close') return true
-    if (typeof error === 'object' && error !== null) {
-      const err = error as Record<string, unknown>
-      if (err.action === 'cancel' || err.action === 'close') return true
-      if (err.type === 'cancel' || err.type === 'close') return true
-    }
-    return false
-  }
-
-  /**
    * 删除菜单
    */
   const handleDeleteMenu = async (): Promise<void> => {
@@ -482,8 +436,7 @@
     } catch (error) {
       if (isMessageBoxCancel(error)) return
 
-      console.error('[MenuPage] 删除菜单失败:', error)
-      handleApiError(error, '删除菜单失败')
+      handleApiError(error, '删除菜单失败', 'MenuPage')
     }
   }
 
@@ -502,8 +455,7 @@
     } catch (error) {
       if (isMessageBoxCancel(error)) return
 
-      console.error('[MenuPage] 删除权限失败:', error)
-      handleApiError(error, '删除权限失败')
+      handleApiError(error, '删除权限失败', 'MenuPage')
     }
   }
 

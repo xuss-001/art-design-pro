@@ -212,3 +212,6 @@ const api = {
 }
 
 export default api
+
+export * from './error'
+export * from './status'

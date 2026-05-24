@@ -180,3 +180,49 @@ export function showSuccess(message: string, showMessage: boolean = true): void 
 export const isHttpError = (error: unknown): error is HttpError => {
   return error instanceof HttpError
 }
+
+/**
+ * 处理 API 调用错误
+ *
+ * 统一处理 API 调用中的错误，提供一致的用户反馈和错误日志。
+ *
+ * 注意：401 未授权错误已在 HTTP 拦截器中统一处理（自动登出、跳转登录页），
+ * 此处不需要重复处理。非 401 的 HttpError 也已在拦截器中自动显示错误消息。
+ *
+ * 此函数主要用于：
+ * 1. 捕获并记录非 HTTP 错误（如业务逻辑错误）
+ * 2. 提供兜底的错误消息展示
+ * 3. 统一的错误日志记录格式
+ *
+ * @param error - catch 块中捕获的错误对象
+ * @param defaultMessage - 默认错误消息，当无法从 error 中获取消息时使用
+ * @param module - 模块标识，用于错误日志定位
+ *
+ * @example
+ * ```typescript
+ * try {
+ *   const data = await fetchSomeApi()
+ * } catch (error) {
+ *   handleApiError(error, '获取数据失败', 'UserPage')
+ * }
+ * ```
+ */
+export function handleApiError(
+  error: unknown,
+  defaultMessage: string,
+  module?: string
+): void {
+  const logPrefix = module ? `[${module}] ` : ''
+  console.error(`${logPrefix}${defaultMessage}:`, error)
+
+  if (isHttpError(error)) {
+    return
+  }
+
+  if (error instanceof Error) {
+    ElMessage.error(error.message)
+    return
+  }
+
+  ElMessage.error(defaultMessage)
+}
