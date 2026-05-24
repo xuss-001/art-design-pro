@@ -39,10 +39,11 @@ import { useSettingStore } from './setting'
 import { useWorktabStore } from './worktab'
 import { AppRouteRecord } from '@/types/router'
 import { setPageTitle } from '@/utils/router'
-import { resetRouterState, resetRouterStateImmediate } from '@/router/guards/beforeEach'
+import { resetRouterState } from '@/router/guards/beforeEach'
 import { useMenuStore } from './menu'
 import { StorageConfig } from '@/utils/storage/storage-config'
 import { fetchLogin, fetchGetUserInfo } from '@/api/auth'
+import { RouteStateManager } from '@/router/core'
 
 /**
  * 用户状态管理
@@ -185,11 +186,11 @@ export const useUserStore = defineStore(
         checkAndClearWorktabs()
 
         // 6. 立即重置路由状态，触发重新初始化
-        resetRouterStateImmediate()
+        RouteStateManager.getInstance().resetAllStateImmediate()
 
-        // 7. 跳转到当前页面，让路由守卫重新处理动态路由注册
-        const currentPath = router.currentRoute.value.fullPath
-        await router.replace(currentPath)
+        // 7. 强制导航到当前页面，确保触发路由守卫
+        // 通过添加时间戳 query 参数确保即使路径相同也会触发导航
+        await RouteStateManager.forceNavigate(router)
 
         return true
       } catch (error) {

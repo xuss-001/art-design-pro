@@ -40,7 +40,6 @@ import { nextTick } from 'vue'
 import NProgress from 'nprogress'
 import { useSettingStore } from '@/store/modules/setting'
 import { useUserStore } from '@/store/modules/user'
-import { useMenuStore } from '@/store/modules/menu'
 import { setWorktab } from '@/utils/navigation'
 import { setPageTitle } from '@/utils/router'
 import { RoutesAlias } from '../routesAlias'
@@ -51,23 +50,25 @@ import { useWorktabStore } from '@/store/modules/worktab'
 import { fetchGetUserInfo } from '@/api/auth'
 import { ApiStatus } from '@/utils/http/status'
 import { isHttpError } from '@/utils/http/error'
-import { RouteRegistry, MenuProcessor, IframeRouteManager, RoutePermissionValidator } from '../core'
+import {
+  RouteRegistry,
+  MenuProcessor,
+  IframeRouteManager,
+  RoutePermissionValidator,
+  RouteStateManager
+} from '../core'
 
 // 路由注册器实例
 let routeRegistry: RouteRegistry | null = null
+
+// 路由状态管理器实例
+const routeStateManager = RouteStateManager.getInstance()
 
 // 菜单处理器实例
 const menuProcessor = new MenuProcessor()
 
 // 跟踪是否需要关闭 loading
 let pendingLoading = false
-
-// 路由初始化失败标记，防止死循环
-// 一旦设置为 true，只有刷新页面或重新登录才能重置
-let routeInitFailed = false
-
-// 路由初始化进行中标记，防止并发请求
-let routeInitInProgress = false
 
 /**
  * 获取 pendingLoading 状态
@@ -85,17 +86,34 @@ export function resetPendingLoading(): void {
 
 /**
  * 获取路由初始化失败状态
+ * @deprecated 请使用 RouteStateManager.getInstance().isInitFailed()
  */
 export function getRouteInitFailed(): boolean {
-  return routeInitFailed
+  return routeStateManager.isInitFailed()
 }
 
 /**
  * 重置路由初始化状态（用于重新登录场景）
+ * @deprecated 请使用 RouteStateManager.getInstance().resetInitState()
  */
 export function resetRouteInitState(): void {
-  routeInitFailed = false
-  routeInitInProgress = false
+  routeStateManager.resetInitState()
+}
+
+/**
+ * 重置路由相关状态
+ * @deprecated 请使用 RouteStateManager.getInstance().resetAllState(delay)
+ */
+export function resetRouterState(delay: number): void {
+  routeStateManager.resetAllState(delay)
+}
+
+/**
+ * 立即重置路由相关状态（无延迟）
+ * @deprecated 请使用 RouteStateManager.getInstance().resetAllStateImmediate()
+ */
+export function resetRouterStateImmediate(): void {
+  routeStateManager.resetAllStateImmediate()
 }
 
 /**
@@ -104,6 +122,9 @@ export function resetRouteInitState(): void {
 export function setupBeforeEachGuard(router: Router): void {
   // 初始化路由注册器
   routeRegistry = new RouteRegistry(router)
+
+  // 将路由注册器注入到状态管理器
+  routeStateManager.setRouteRegistry(routeRegistry)
 
   router.beforeEach(
     async (
@@ -157,7 +178,7 @@ async function handleRouteGuard(
   }
 
   // 2. 检查路由初始化是否已失败（防止死循环）
-  if (routeInitFailed) {
+  if (routeStateManager.isInitFailed()) {
     // 已经失败过，直接放行到错误页面，不再重试
     if (to.matched.length > 0) {
       next()
@@ -171,7 +192,7 @@ async function handleRouteGuard(
   // 3. 处理动态路由注册
   if (!routeRegistry?.isRegistered() && userStore.isLogin) {
     // 防止并发请求（快速连续导航场景）
-    if (routeInitInProgress) {
+    if (routeStateManager.isInitInProgress()) {
       // 正在初始化中，等待完成后重新导航
       next(false)
       return
@@ -259,7 +280,7 @@ async function handleDynamicRoutes(
   router: Router
 ): Promise<void> {
   // 标记初始化进行中
-  routeInitInProgress = true
+  routeStateManager.setInitInProgress(true)
 
   // 显示 loading
   pendingLoading = true
@@ -293,7 +314,7 @@ async function handleDynamicRoutes(
 
     // 8. 静态路由不依赖菜单权限，初始化后直接恢复目标地址。
     if (isStaticRoute(to.path)) {
-      routeInitInProgress = false
+      routeStateManager.setInitInProgress(false)
       next({
         path: to.path,
         query: to.query,
@@ -312,9 +333,12 @@ async function handleDynamicRoutes(
     )
 
     // 初始化成功，重置进行中标记
-    routeInitInProgress = false
+    routeStateManager.setInitInProgress(false)
 
-    // 9. 重新导航到目标路由
+    // 9. 重新导航到目标路由（过滤掉内部使用的 _t 参数）
+    const cleanQuery = { ...to.query }
+    delete cleanQuery._t
+
     if (!hasPermission) {
       // 无权限访问，跳转到首页
       closeLoading()
@@ -331,7 +355,7 @@ async function handleDynamicRoutes(
       // 有权限，正常导航
       next({
         path: to.path,
-        query: to.query,
+        query: cleanQuery,
         hash: to.hash,
         replace: true
       })
@@ -345,14 +369,13 @@ async function handleDynamicRoutes(
     // 401 错误：axios 拦截器已处理退出登录，取消当前导航
     if (isUnauthorizedError(error)) {
       // 重置状态，允许重新登录后再次初始化
-      routeInitInProgress = false
+      routeStateManager.setInitInProgress(false)
       next(false)
       return
     }
 
     // 标记初始化失败，防止死循环
-    routeInitFailed = true
-    routeInitInProgress = false
+    routeStateManager.markInitFailed()
 
     // 输出详细错误信息，便于排查
     if (isHttpError(error)) {
@@ -373,31 +396,6 @@ async function fetchUserInfo(): Promise<void> {
   userStore.setUserInfo(data)
   // 检查并清理工作台标签页（如果是不同用户登录）
   userStore.checkAndClearWorktabs()
-}
-
-/**
- * 重置路由相关状态
- */
-export function resetRouterState(delay: number): void {
-  setTimeout(() => {
-    resetRouterStateImmediate()
-  }, delay)
-}
-
-/**
- * 立即重置路由相关状态（无延迟）
- * 用于切换角色等需要立即触发重新初始化的场景
- */
-export function resetRouterStateImmediate(): void {
-  routeRegistry?.unregister()
-  IframeRouteManager.getInstance().clear()
-
-  const menuStore = useMenuStore()
-  menuStore.removeAllDynamicRoutes()
-  menuStore.setMenuList([])
-
-  // 重置路由初始化状态，允许重新登录后再次初始化
-  resetRouteInitState()
 }
 
 /**
