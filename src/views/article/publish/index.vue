@@ -107,10 +107,9 @@
 
   const route = useRoute()
   const userStore = useUserStore()
-  const { accessToken } = userStore
 
   const uploadImageUrl = `${import.meta.env.VITE_API_URL}/api/common/upload`
-  const uploadHeaders = { Authorization: accessToken }
+  const uploadHeaders = computed(() => ({ Authorization: userStore.accessToken }))
 
   const pageMode = ref<PageModeEnum>(PageModeEnum.Add)
   const articleName = ref('')

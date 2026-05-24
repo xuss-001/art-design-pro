@@ -37,7 +37,8 @@
 
     try {
       const data = await request.get<ArticleDetailData>({
-        url: 'https://www.qiniu.lingchen.kim/blog_detail.json'
+        url: 'https://www.qiniu.lingchen.kim/blog_detail.json',
+        showErrorMessage: false
       })
 
       articleTitle.value = data.title
