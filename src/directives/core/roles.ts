@@ -45,7 +45,7 @@
  */
 
 import { useUserStore } from '@/store/modules/user'
-import { App, Directive, DirectiveBinding, watchEffect, ref, Comment } from 'vue'
+import { App, Directive, DirectiveBinding, watchEffect, Comment } from 'vue'
 
 export type RolesDirective = Directive<HTMLElement, string | string[]>
 
@@ -66,12 +66,8 @@ function checkRolePermission(
 const rolesDirective: RolesDirective = {
   mounted(el, binding) {
     const placeholder = new Comment('v-roles')
-    const parentNode = el.parentNode
-    const stopHandle = ref<() => void>()
 
-    ;(el as any).__rolesWatcher = stopHandle
-
-    stopHandle.value = watchEffect(() => {
+    const stopWatcher = watchEffect(() => {
       const hasPermission = checkRolePermission(binding)
 
       if (hasPermission) {
@@ -85,17 +81,14 @@ const rolesDirective: RolesDirective = {
       }
     })
 
-    // 保存占位符引用用于清理
+    ;(el as any).__rolesWatcher = stopWatcher
     ;(el as any).__rolesPlaceholder = placeholder
-    // 防止 parentNode 为空时的警告
-    void parentNode
   },
   unmounted(el) {
-    const stopHandle = (el as any).__rolesWatcher?.value
-    if (typeof stopHandle === 'function') {
-      stopHandle()
+    const stopWatcher = (el as any).__rolesWatcher
+    if (typeof stopWatcher === 'function') {
+      stopWatcher()
     }
-    // 清理引用
     delete (el as any).__rolesWatcher
     delete (el as any).__rolesPlaceholder
   }

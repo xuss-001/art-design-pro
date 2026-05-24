@@ -33,7 +33,7 @@
  */
 
 import { router } from '@/router'
-import { App, Directive, DirectiveBinding, watchEffect, ref, Comment } from 'vue'
+import { App, Directive, DirectiveBinding, watchEffect, Comment } from 'vue'
 
 export type AuthDirective = Directive<HTMLElement, string>
 
@@ -45,11 +45,8 @@ function checkAuthPermission(binding: DirectiveBinding<string>): boolean {
 const authDirective: AuthDirective = {
   mounted(el, binding) {
     const placeholder = new Comment('v-auth')
-    const stopHandle = ref<() => void>()
 
-    ;(el as any).__authWatcher = stopHandle
-
-    stopHandle.value = watchEffect(() => {
+    const stopWatcher = watchEffect(() => {
       const hasPermission = checkAuthPermission(binding)
 
       if (hasPermission) {
@@ -63,12 +60,13 @@ const authDirective: AuthDirective = {
       }
     })
 
+    ;(el as any).__authWatcher = stopWatcher
     ;(el as any).__authPlaceholder = placeholder
   },
   unmounted(el) {
-    const stopHandle = (el as any).__authWatcher?.value
-    if (typeof stopHandle === 'function') {
-      stopHandle()
+    const stopWatcher = (el as any).__authWatcher
+    if (typeof stopWatcher === 'function') {
+      stopWatcher()
     }
     delete (el as any).__authWatcher
     delete (el as any).__authPlaceholder
