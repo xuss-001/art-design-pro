@@ -380,16 +380,24 @@ async function fetchUserInfo(): Promise<void> {
  */
 export function resetRouterState(delay: number): void {
   setTimeout(() => {
-    routeRegistry?.unregister()
-    IframeRouteManager.getInstance().clear()
-
-    const menuStore = useMenuStore()
-    menuStore.removeAllDynamicRoutes()
-    menuStore.setMenuList([])
-
-    // 重置路由初始化状态，允许重新登录后再次初始化
-    resetRouteInitState()
+    resetRouterStateImmediate()
   }, delay)
+}
+
+/**
+ * 立即重置路由相关状态（无延迟）
+ * 用于切换角色等需要立即触发重新初始化的场景
+ */
+export function resetRouterStateImmediate(): void {
+  routeRegistry?.unregister()
+  IframeRouteManager.getInstance().clear()
+
+  const menuStore = useMenuStore()
+  menuStore.removeAllDynamicRoutes()
+  menuStore.setMenuList([])
+
+  // 重置路由初始化状态，允许重新登录后再次初始化
+  resetRouteInitState()
 }
 
 /**

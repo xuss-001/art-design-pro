@@ -92,7 +92,6 @@
   import { computed, ref } from 'vue'
   import { useUserStore } from '@/store/modules/user'
   import { useI18n } from 'vue-i18n'
-  import { fetchLogin, fetchGetUserInfo } from '@/api/auth'
 
   defineOptions({ name: 'PermissionSwitchRole' })
 
@@ -177,26 +176,14 @@
     try {
       switching.value = true
 
-      // 模拟登录请求
-      const { token, refreshToken } = await fetchLogin({
-        userName: account.userName,
-        password: account.password
-      })
+      // 使用 store 的原子性 switchRole 方法，内部自动处理：
+      // 1. 登录获取 token
+      // 2. 获取用户信息
+      // 3. 失败时自动回滚状态
+      // 4. 重置路由并触发重新初始化（无需硬刷新）
+      await userStore.switchRole(account.userName, account.password)
 
-      // 验证token
-      if (!token) {
-        throw new Error('Login failed - no token received')
-      }
-
-      // 存储token和用户信息
-      userStore.setToken(token, refreshToken)
-      const userInfo = await fetchGetUserInfo()
-      userStore.setUserInfo(userInfo)
-
-      // 延迟刷新页面以应用新权限
-      setTimeout(() => {
-        window.location.reload()
-      }, 100)
+      ElMessage.success(`已切换到 ${account.userName} 用户`)
     } catch (error) {
       if (error !== 'cancel') {
         ElMessage.error('切换用户身份失败，请稍后重试')

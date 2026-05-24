@@ -39,9 +39,10 @@ import { useSettingStore } from './setting'
 import { useWorktabStore } from './worktab'
 import { AppRouteRecord } from '@/types/router'
 import { setPageTitle } from '@/utils/router'
-import { resetRouterState } from '@/router/guards/beforeEach'
+import { resetRouterState, resetRouterStateImmediate } from '@/router/guards/beforeEach'
 import { useMenuStore } from './menu'
 import { StorageConfig } from '@/utils/storage/storage-config'
+import { fetchLogin, fetchGetUserInfo } from '@/api/auth'
 
 /**
  * 用户状态管理
@@ -136,6 +137,77 @@ export const useUserStore = defineStore(
     }
 
     /**
+     * 切换角色（原子操作，失败自动回滚）
+     * @param userName 用户名
+     * @param password 密码
+     * @returns Promise<boolean> 切换是否成功
+     */
+    const switchRole = async (userName: string, password: string): Promise<boolean> => {
+      // 保存当前状态用于回滚
+      const backupToken = accessToken.value
+      const backupRefreshToken = refreshToken.value
+      const backupUserInfo = { ...info.value }
+      const backupIsLogin = isLogin.value
+
+      try {
+        // 1. 调用登录接口获取新 token
+        const { token, refreshToken: newRefreshToken } = await fetchLogin({ userName, password })
+
+        // 验证 token
+        if (!token) {
+          throw new Error('Login failed - no token received')
+        }
+
+        // 2. 设置新 token（临时设置，获取用户信息失败会回滚）
+        accessToken.value = token
+        if (newRefreshToken) {
+          refreshToken.value = newRefreshToken
+        }
+
+        // 3. 获取用户信息
+        const userInfo = await fetchGetUserInfo()
+
+        // 4. 验证用户信息
+        if (!userInfo || !userInfo.userId) {
+          throw new Error('Failed to get user info')
+        }
+
+        // 5. 所有请求成功，正式提交状态变更
+        info.value = userInfo
+        isLogin.value = true
+
+        // 保存当前用户 ID，用于检查是否需要清空工作台标签页
+        if (backupUserInfo.userId) {
+          localStorage.setItem(StorageConfig.LAST_USER_ID_KEY, String(backupUserInfo.userId))
+        }
+
+        // 检查并清理工作台标签页（如果是不同用户登录）
+        checkAndClearWorktabs()
+
+        // 6. 立即重置路由状态，触发重新初始化
+        resetRouterStateImmediate()
+
+        // 7. 跳转到当前页面，让路由守卫重新处理动态路由注册
+        const currentPath = router.currentRoute.value.fullPath
+        await router.replace(currentPath)
+
+        return true
+      } catch (error) {
+        // 发生错误，回滚到之前的状态
+        accessToken.value = backupToken
+        refreshToken.value = backupRefreshToken
+        info.value = backupUserInfo
+        isLogin.value = backupIsLogin
+
+        // 清除临时存储的用户 ID
+        localStorage.removeItem(StorageConfig.LAST_USER_ID_KEY)
+
+        console.error('[switchRole] 切换角色失败，已回滚状态:', error)
+        throw error
+      }
+    }
+
+    /**
      * 退出登录
      * 清空所有用户相关状态并跳转到登录页
      * 如果是同一账号重新登录，保留工作台标签页
@@ -222,6 +294,7 @@ export const useUserStore = defineStore(
       setLockStatus,
       setLockPassword,
       setToken,
+      switchRole,
       logOut,
       checkAndClearWorktabs
     }
