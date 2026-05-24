@@ -29,7 +29,14 @@
             return
           }
 
-          const themeType = localStorage.getItem('sys-theme')
+          const themeMode = localStorage.getItem('sys-theme-mode')
+          let themeType = localStorage.getItem('sys-theme')
+
+          if (themeMode === 'auto') {
+            const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            themeType = prefersDark ? 'dark' : 'light'
+          }
+
           if (themeType === 'dark') {
             document.documentElement.classList.add('dark')
           }

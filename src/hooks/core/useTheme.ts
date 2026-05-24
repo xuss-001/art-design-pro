@@ -138,8 +138,7 @@ export function initializeTheme() {
     // 如果是 AUTO 模式，检测系统偏好
     if (settingStore.systemThemeMode === SystemThemeEnum.AUTO) {
       actualTheme = prefersDark.value ? SystemThemeEnum.DARK : SystemThemeEnum.LIGHT
-      // 更新实际应用的主题类型
-      settingStore.systemThemeType = actualTheme
+      settingStore.setGlopTheme(actualTheme, SystemThemeEnum.AUTO)
     }
 
     // 设置主题 class

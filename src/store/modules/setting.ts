@@ -184,6 +184,7 @@ export const useSettingStore = defineStore(
       systemThemeType.value = theme
       systemThemeMode.value = themeMode
       localStorage.setItem(StorageConfig.THEME_KEY, theme)
+      localStorage.setItem(StorageConfig.THEME_MODE_KEY, themeMode)
     }
 
     /**
