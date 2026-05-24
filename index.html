@@ -33,8 +33,11 @@
           let themeType = localStorage.getItem('sys-theme')
 
           if (themeMode === 'auto') {
-            const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
-            themeType = prefersDark ? 'dark' : 'light'
+            var isSupported = window && 'matchMedia' in window && typeof window.matchMedia === 'function'
+            if (isSupported) {
+              var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+              themeType = prefersDark ? 'dark' : 'light'
+            }
           }
 
           if (themeType === 'dark') {
