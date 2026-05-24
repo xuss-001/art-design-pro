@@ -77,11 +77,10 @@
 
 <script setup lang="ts">
   import { Plus } from '@element-plus/icons-vue'
-  import { ApiStatus } from '@/utils/http/status'
   import { useUserStore } from '@/store/modules/user'
   import EmojiText from '@/utils/ui/emojo'
   import { PageModeEnum } from '@/enums/formEnum'
-  import axios from 'axios'
+  import request from '@/utils/http'
   import { useCommon } from '@/hooks/core/useCommon'
 
   defineOptions({ name: 'ArticlePublish' })
@@ -97,13 +96,10 @@
     }
   }
 
-  interface ArticleDetailResponse {
-    code: number
-    data: {
-      title: string
-      blog_class: string
-      html_content: string
-    }
+  interface ArticleDetailData {
+    title: string
+    blog_class: string
+    html_content: string
   }
 
   const MAX_IMAGE_SIZE = 2 // MB
@@ -144,20 +140,13 @@
    */
   const getArticleTypes = async () => {
     try {
-      const { data } = await axios.get('https://www.qiniu.lingchen.kim/classify.json')
-      if (data.code === 200) {
-        articleTypes.value = data.data
-      }
+      articleTypes.value = await request.get<ArticleType[]>({
+        url: 'https://www.qiniu.lingchen.kim/classify.json'
+      })
     } catch (error) {
       console.error('获取文章分类失败:', error)
       ElMessage.error('获取文章分类失败')
     }
-
-    // TODO: 替换为真实 API 调用
-    // const res = await ArticleService.getArticleTypes({})
-    // if (res.code === ApiStatus.success) {
-    //   articleTypes.value = res.data
-    // }
   }
 
   /**
@@ -165,16 +154,13 @@
    */
   const getArticleDetail = async () => {
     try {
-      const { data } = await axios.get<ArticleDetailResponse>(
-        'https://www.qiniu.lingchen.kim/blog_list.json'
-      )
+      const { title, blog_class, html_content } = await request.get<ArticleDetailData>({
+        url: 'https://www.qiniu.lingchen.kim/blog_list.json'
+      })
 
-      if (data.code === ApiStatus.success) {
-        const { title, blog_class, html_content } = data.data
-        articleName.value = title
-        articleType.value = Number(blog_class)
-        editorHtml.value = html_content
-      }
+      articleName.value = title
+      articleType.value = Number(blog_class)
+      editorHtml.value = html_content
     } catch (error) {
       console.error('获取文章详情失败:', error)
       ElMessage.error('获取文章详情失败')
@@ -239,11 +225,13 @@
       //   cover: cover.value,
       //   visible: visible.value
       // }
-      // const res = await ArticleService.addArticle(params)
-      // if (res.code === ApiStatus.success) {
-      //   ElMessage.success('文章发布成功')
-      //   router.push({ name: 'ArticleList' })
-      // }
+      // await request.post({
+      //   url: '/api/article/add',
+      //   params,
+      //   showSuccessMessage: true
+      // })
+      // ElMessage.success('文章发布成功')
+      // router.push({ name: 'ArticleList' })
 
       console.log('新增文章:', { cleanedContent })
     } catch (error) {
@@ -270,11 +258,13 @@
       //   cover: cover.value,
       //   visible: visible.value
       // }
-      // const res = await ArticleService.editArticle(params)
-      // if (res.code === ApiStatus.success) {
-      //   ElMessage.success('文章保存成功')
-      //   router.push({ name: 'ArticleList' })
-      // }
+      // await request.put({
+      //   url: '/api/article/edit',
+      //   params,
+      //   showSuccessMessage: true
+      // })
+      // ElMessage.success('文章保存成功')
+      // router.push({ name: 'ArticleList' })
 
       console.log('编辑文章:', { cleanedContent })
     } catch (error) {

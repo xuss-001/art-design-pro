@@ -13,16 +13,13 @@
   import '@/assets/styles/core/md.scss'
   import '@/assets/styles/custom/one-dark-pro.scss'
   import { useCommon } from '@/hooks/core/useCommon'
-  import axios from 'axios'
+  import request from '@/utils/http'
 
   defineOptions({ name: 'ArticleDetail' })
 
-  interface ArticleResponse {
-    code: number
-    data: {
-      title: string
-      html_content: string
-    }
+  interface ArticleDetailData {
+    title: string
+    html_content: string
   }
 
   const route = useRoute()
@@ -39,14 +36,12 @@
     error.value = null
 
     try {
-      const { data } = await axios.get<ArticleResponse>(
-        'https://www.qiniu.lingchen.kim/blog_detail.json'
-      )
+      const data = await request.get<ArticleDetailData>({
+        url: 'https://www.qiniu.lingchen.kim/blog_detail.json'
+      })
 
-      if (data.code === 200) {
-        articleTitle.value = data.data.title
-        articleHtml.value = data.data.html_content
-      }
+      articleTitle.value = data.title
+      articleHtml.value = data.html_content
     } catch (err) {
       error.value = '文章加载失败'
       console.error('获取文章详情失败:', err)
